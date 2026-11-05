@@ -61,6 +61,24 @@ class HomeFeedTests(unittest.TestCase):
         self.assertIn(b'aria-label="PIXORA links"', response.data)
         self.assertIn("\u00a9 PIXORA".encode(), response.data)
 
+    def test_feed_redirects_when_session_user_no_longer_exists(self):
+        with (
+            patch("routes.home_routes.get_by_id", return_value=None),
+            patch("routes.home_routes.cleanup_expired_story_media") as cleanup,
+            patch("routes.home_routes.get_feed") as load_posts,
+        ):
+            response = self.client.get("/feed")
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], "/auth/login")
+        cleanup.assert_not_called()
+        load_posts.assert_not_called()
+        with self.client.session_transaction() as session:
+            self.assertNotIn("user_id", session)
+
+        login_response = self.client.get("/auth/login")
+        self.assertIn(b"Your account is unavailable. Please log in again.", login_response.data)
+
     def test_populated_feed_keeps_post_actions_and_dynamic_content(self):
         posts = [
             {

@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, session, current_app
+from flask import Blueprint, current_app, flash, redirect, render_template, session, url_for
 
 from models.post_model import get_feed
 from models.story_model import active_stories, group_stories
@@ -17,14 +17,18 @@ def feed():
     try:
         current_app.logger.info("FEED DEBUG: Starting feed for user %s", user_id)
 
+        current_app.logger.info("FEED DEBUG: Loading current user")
+        current_user = get_by_id(user_id)
+        if current_user is None:
+            session.clear()
+            flash("Your account is unavailable. Please log in again.", "info")
+            return redirect(url_for("auth.login"))
+
         current_app.logger.info("FEED DEBUG: Cleaning expired stories")
         cleanup_expired_story_media()
 
         current_app.logger.info("FEED DEBUG: Loading posts")
         posts = get_feed(user_id)
-
-        current_app.logger.info("FEED DEBUG: Loading current user")
-        current_user = get_by_id(user_id)
 
         current_app.logger.info("FEED DEBUG: Loading active stories")
         stories = active_stories(user_id)
